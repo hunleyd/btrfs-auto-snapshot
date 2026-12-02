@@ -126,6 +126,8 @@ log()
             echo "$*" 1>&2
             ;;
     esac
+
+    return 0
 }
 
 ##
@@ -155,7 +157,7 @@ argsp_stdin_to_array()
 
         # shellcheck disable=SC2190
         ret_val+=("${line}")
-    done < /dev/stdin
+    done </dev/stdin
 
     if [ ${#ret_val[@]} -eq 0 ]; then
         echo 'No arguments given using STDIN.' >&2
@@ -209,7 +211,7 @@ argsp_cmdline()
                     log error "The $1 parameter must be a positive integer."
                     argsp_cmdline_exit="${ERR_KEEP_NEGATIVE}"
                     kill -SIGUSR1 $$
-                fi
+            fi
 
                 ret_val[keep]="$2"
                 shift 2
@@ -219,7 +221,7 @@ argsp_cmdline()
                     log error "The $1 parameter must be alphanumeric."
                     argsp_cmdline_exit="${ERR_PREFIX_WRONG}"
                     kill -SIGUSR1 $$
-                fi
+            fi
 
                 ret_val[label]="$2"
                 shift 2
@@ -235,7 +237,7 @@ argsp_cmdline()
                     log error "The $1 parameter must be alphanumeric."
                     argsp_cmdline_exit="${ERR_PREFIX_WRONG}"
                     kill -SIGUSR1 $$
-                fi
+            fi
 
                 ret_val[prefix]="$2"
                 shift 2
@@ -341,7 +343,7 @@ btrfs_mounts_calc()
         [[ "${line}" != *btrfs* ]] && continue
 
         local -a parts
-        read -ra parts <<< "${line}"
+        read -ra parts <<<"${line}"
         local path="${parts[1]}"
         local opts="${parts[3]}"
         local subvol="/"
@@ -354,7 +356,7 @@ btrfs_mounts_calc()
         subvol="${subvol#/}"
 
         ret_val["${path}"]="${subvol}"
-    done < "${BTRFS_MOUNTS_FILE:-/proc/mounts}"
+    done <"${BTRFS_MOUNTS_FILE:-/proc/mounts}"
 
     declare -p ret_val | sed -e 's/^declare -A [^=]*=//'
 }
@@ -410,8 +412,8 @@ btrfs_subvols_calc()
             fi
 
             # Check if it's a "real" subvolume (no parent UUID) and not read-only
-            if [[ "${show}" =~ "Parent UUID:"[[:space:]]+- ]] && \
-               [[ ! "${show}" =~ "Flags:"[[:space:]]+readonly ]]; then
+            if [[ "${show}" =~ "Parent UUID:"[[:space:]]+- ]] &&
+                [[ ! "${show}" =~ "Flags:"[[:space:]]+readonly ]]; then
                 # shellcheck disable=SC2190
                 ret_val+=("${abs_path}")
             fi
@@ -518,24 +520,24 @@ btrfs_snaps_rm_if()
         # We are only interested in snaps this time, which follow a hard-coded naming
         # scheme currently. We sort by generation to ensure we keep the most recent ones.
         snaps="$(btrfs subvolume list -g -o -s --sort=-gen "${i}")"
-        
+
         while read -r snap_line; do
             [[ -z "${snap_line}" ]] && continue
-            
+
             # Extract path (last column)
             local rel_path="${snap_line##* }"
-            
+
             # Filter for snapshots in the .btrfs directory that match our pattern
             if [[ "${rel_path}" =~ ^(.+/)?${DEF_SNAPS_DIR}/${snap_patt}$ ]]; then
                 paths+=("${i%/}/${rel_path#*/}")
             fi
-        done <<< "${snaps}"
+        done <<<"${snaps}"
 
         # If we have more snapshots than we want to keep, delete the oldest ones
         if [ "${#paths[@]}" -gt "${keep}" ]; then
             local j
             # Oldest snapshots are at the end of the array because we sorted by -gen
-            for ((j=keep; j<${#paths[@]}; j++)); do
+            for ((j = keep; j < ${#paths[@]}; j++)); do
                 local target="${paths[$j]}"
                 log notice "$( ${dry_run} btrfs subvolume delete -c "${target}")"
             done
