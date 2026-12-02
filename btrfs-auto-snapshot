@@ -24,7 +24,7 @@ set -euo pipefail
 #set -o functrace
 #set -o xtrace
 
-BTRFS_AUTO_SNAPSHOT_VERSION=v2.1.1
+BTRFS_AUTO_SNAPSHOT_VERSION=v2.1.2
 
 # Define various error codes
 ERR_SUCCESS=0
